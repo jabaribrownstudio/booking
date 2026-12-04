@@ -318,7 +318,7 @@ private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, 
                 inv.payments.forEachIndexed { i, p ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var pm by remember { mutableStateOf(false) }
-                        Text("Paid ${Fmt.date(p.date)} · ${p.method}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text((if (p.kind == "Deposit") "Deposit" else "Paid") + " ${Fmt.date(p.date)} · ${p.method}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Text(Fmt.cash(p.amount))
                         Box {
                             TextButton(onClick = { pm = true }) { Text("Receipt") }
@@ -359,7 +359,7 @@ private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, 
             }
         }
     }
-    if (paying) PaymentDialog(inv, onDismiss = { paying = false }) { amt, date, method, receipt -> paying = false; vm.payInvoice(inv.row, amt, date, method, receipt) }
+    if (paying) PaymentDialog(inv, onDismiss = { paying = false }) { amt, date, method, receipt, kind -> paying = false; vm.payInvoice(inv.row, amt, date, method, receipt, kind) }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete #${inv.number}?") }, text = { Text("This removes it from your records.") },
@@ -374,25 +374,33 @@ private fun pickDate(ctx: Context, cur: String, set: (String) -> Unit) {
 }
 
 @Composable
-private fun PaymentDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, String, String, Boolean) -> Unit) {
+private fun PaymentDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, String, String, Boolean, String) -> Unit) {
     var receipt by remember { mutableStateOf(inv.email.isNotBlank()) }
     val ctx = LocalContext.current
-    var amount by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", inv.owing)) }
+    val deposit = Math.round(inv.total * 50.0) / 100.0
+    val firstPay = inv.payments.isEmpty() && deposit > 0 && deposit < inv.owing
+    var kind by remember { mutableStateOf(if (firstPay) "Deposit" else "Full payment") }
+    var amount by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", if (firstPay) deposit else inv.owing)) }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
     var method by remember { mutableStateOf("bank payment") }
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text("Record payment") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = kind == "Deposit", onClick = { kind = "Deposit"; amount = String.format(java.util.Locale.US, "%.2f", minOf(deposit, inv.owing)) }, label = { Text("Deposit (50%)", maxLines = 1, softWrap = false) })
+                    FilterChip(selected = kind == "Full payment", onClick = { kind = "Full payment"; amount = String.format(java.util.Locale.US, "%.2f", inv.owing) }, label = { Text("Full balance", maxLines = 1, softWrap = false) })
+                    FilterChip(selected = kind == "Payment", onClick = { kind = "Payment" }, label = { Text("Other", maxLines = 1, softWrap = false) })
+                }
                 OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Amount (${AppConfig.CURRENCY})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedButton(onClick = { pickDate(ctx, date) { date = it } }, modifier = Modifier.fillMaxWidth()) { Text(Fmt.date(date)) }
                 OutlinedTextField(method, { method = it }, label = { Text("Paid by (bank payment, cash…)") }, singleLine = true)
                 if (inv.email.isNotBlank()) Row(Modifier.fillMaxWidth().clickable { receipt = !receipt }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = receipt, onCheckedChange = { receipt = it }); Text("Email a receipt to the client")
+                    Checkbox(checked = receipt, onCheckedChange = { receipt = it }); Text(if (kind == "Deposit") "Email a deposit receipt to the client" else "Email a receipt to the client")
                 } else Text("No client email, so no receipt will be sent.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = { val a = amount.toDoubleOrNull() ?: 0.0; if (a > 0) onSave(a, date, method, receipt && inv.email.isNotBlank()) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { val a = amount.toDoubleOrNull() ?: 0.0; if (a > 0) onSave(a, date, method, receipt && inv.email.isNotBlank(), kind) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

@@ -7,7 +7,7 @@ data class LineItem(val name: String, val desc: String, val qty: Double, val pri
     val amount: Double get() = Math.round(qty * price * 100) / 100.0
 }
 
-data class Payment(val date: String, val amount: Double, val method: String)
+data class Payment(val date: String, val amount: Double, val method: String, val kind: String = "")
 
 data class Invoice(
     val row: Int, val number: Int, val type: String, val status: String, val date: String, val due: String,
@@ -70,7 +70,7 @@ fun parseMoney(j: JSONObject): MoneyData {
         val pa = o.optJSONArray("payments") ?: JSONArray()
         for (k in 0 until pa.length()) {
             val x = pa.getJSONObject(k)
-            pays.add(Payment(x.optString("date"), x.optDouble("amount", 0.0), x.optString("method")))
+            pays.add(Payment(x.optString("date"), x.optDouble("amount", 0.0), x.optString("method"), x.optString("kind")))
         }
         val dj = o.optJSONObject("discount")
         val disc = if (dj != null && dj.optDouble("value", 0.0) > 0) Discount(dj.optString("type"), dj.optDouble("value")) else null

@@ -261,7 +261,7 @@
       '<div class="li sub"><span>Subtotal</span><span>' + cash(t.subtotal) + "</span></div>" + (t.discount ? '<div class="li sub"><span>Discount' + (i.discount && i.discount.type === "percent" ? " (" + qtyText(i.discount.value) + "%)" : "") + "</span><span>−" + cash(t.discount) + "</span></div>" : "") +
       t.taxes.map((x) => '<div class="li sub"><span>' + A.esc(x.name) + " (" + qtyText(x.rate) + "%)</span><span>" + cash(x.amount) + "</span></div>").join("") +
       '<div class="li"><b>Total</b><b>' + cash(i.total) + "</b></div>" + (isInv ? '<div class="li sub"><span>Paid</span><span>' + cash(i.paid) + '</span></div><div class="li"><b>Amount due</b><b>' + cash(owing) + "</b></div>" : "") + "</div>";
-    if (isInv && i.payments.length) h += "<b class=\"lbl\">Payments</b>" + i.payments.map((p, k) => '<div class="li pay"><span>' + fdate(p.date) + " · " + A.esc(p.method) + " · <b>" + cash(p.amount) + '</b></span><span><button type="button" class="btn sm" data-rc="' + k + '">Receipt PDF</button> <button type="button" class="btn sm" data-re="' + k + '">Email receipt</button> <button type="button" class="btn sm bad" data-up="' + k + '">Remove</button></span></div>').join("");
+    if (isInv && i.payments.length) h += "<b class=\"lbl\">Payments</b>" + i.payments.map((p, k) => '<div class="li pay"><span>' + (p.kind === "Deposit" ? "Deposit · " : "") + fdate(p.date) + " · " + A.esc(p.method) + " · <b>" + cash(p.amount) + '</b></span><span><button type="button" class="btn sm" data-rc="' + k + '">Receipt PDF</button> <button type="button" class="btn sm" data-re="' + k + '">Email receipt</button> <button type="button" class="btn sm bad" data-up="' + k + '">Remove</button></span></div>').join("");
     if (i.notes) h += '<p class="muted"><b>Notes:</b> ' + A.esc(i.notes) + "</p>";
     const canEdit = !isInv || (i.status !== "Paid" && i.status !== "Void");
     h += '<div class="acts">';
@@ -299,13 +299,15 @@
 
   function paymentDialog(i, parent) {
     const owing = Math.max(0, i.total - i.paid);
-    const m = modal(head("Record a payment") + '<label>Amount<input id="p-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="p-date" type="date"></label><label>Method<input id="p-method" list="p-methods" value="bank payment"><datalist id="p-methods"><option>bank payment</option><option>cash</option><option>card</option><option>cheque</option></datalist></label></div>' +
+    const dep = Math.round(i.total * 50) / 100, first = !i.payments.length && dep > 0 && dep < owing;
+    const m = modal(head("Record a payment") + '<label>Type<select id="p-kind"><option value="Deposit">Deposit (50%)</option><option value="Full payment">Full balance</option><option value="Payment">Other amount</option></select></label><label>Amount<input id="p-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="p-date" type="date"></label><label>Method<input id="p-method" list="p-methods" value="bank payment"><datalist id="p-methods"><option>bank payment</option><option>cash</option><option>card</option><option>cheque</option></datalist></label></div>' +
       (i.email ? '<label class="check"><input type="checkbox" id="p-rec" checked> Email a receipt to the client</label>' : "") + '<p class="err" id="p-err"></p><button class="btn primary block" id="p-save" type="button">Save payment</button>');
-    m.q("#p-amt").value = owing.toFixed(2); m.q("#p-date").value = today();
+    m.q("#p-kind").value = first ? "Deposit" : "Full payment"; m.q("#p-amt").value = (first ? dep : owing).toFixed(2); m.q("#p-date").value = today();
+    m.q("#p-kind").addEventListener("change", (e) => { if (e.target.value === "Deposit") m.q("#p-amt").value = Math.min(dep, owing).toFixed(2); else if (e.target.value === "Full payment") m.q("#p-amt").value = owing.toFixed(2); });
     m.q("#p-save").addEventListener("click", (e) => savedBusy(e.target, "Saving…", async () => {
       const amount = parseFloat(m.q("#p-amt").value);
       if (!(amount > 0)) { m.q("#p-err").textContent = "Enter the amount received."; return; }
-      const j = await A.api("admin_inv_pay", { row: i.row, amount, date: m.q("#p-date").value, method: m.q("#p-method").value, receipt: !!(m.q("#p-rec") && m.q("#p-rec").checked) });
+      const j = await A.api("admin_inv_pay", { row: i.row, amount, date: m.q("#p-date").value, method: m.q("#p-method").value, receipt: !!(m.q("#p-rec") && m.q("#p-rec").checked), kind: m.q("#p-kind").value });
       if (j.ok) { m.close(); parent.close(); A.toast(j.receiptSent ? "Payment saved and receipt emailed" : "Payment saved"); load(true); } else m.q("#p-err").textContent = "Couldn't save the payment.";
     }));
   }

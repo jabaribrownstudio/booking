@@ -410,12 +410,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun payInvoice(row: Int, amount: Double, date: String, method: String, receipt: Boolean) {
+    fun payInvoice(row: Int, amount: Double, date: String, method: String, receipt: Boolean, kind: String = "Payment") {
         viewModelScope.launch {
             busy = true
-            val r = act("admin_inv_pay", JSONObject().put("row", row).put("amount", amount).put("date", date).put("method", method).put("receipt", receipt))
+            val r = act("admin_inv_pay", JSONObject().put("row", row).put("amount", amount).put("date", date).put("method", method).put("receipt", receipt).put("kind", kind))
             busy = false
-            moneyDone(r, if (r?.json?.optBoolean("receiptSent") == true) "Payment recorded and receipt emailed" else "Payment recorded", "Couldn't record that payment.")
+            moneyDone(r, if (r?.json?.optBoolean("receiptSent") == true) "$kind recorded and receipt emailed" else "$kind recorded", "Couldn't record that payment.")
         }
     }
 

@@ -1020,7 +1020,7 @@ function invoiceHtml_(inv) {
   h += tr("<b>Total:</b>", money_(inv.total));
   if (isInv) {
     inv.payments.forEach(function (p) {
-      h += tr("Payment on " + fmtDate_(p.date) + (p.method ? " using a " + esc_(p.method) : "") + ":", money_(p.amount));
+      h += tr((p.kind === "Deposit" ? "Deposit" : "Payment") + " on " + fmtDate_(p.date) + (p.method ? " using a " + esc_(p.method) : "") + ":", money_(p.amount));
     });
     h += '<tr><td colspan="2" style="border-top:2px solid #9a9a9a;font-size:2px;">&nbsp;</td></tr>' + tr("Amount Due (" + CONFIG.CURRENCY_CODE + "):", money_(due), true);
   }
@@ -1162,7 +1162,7 @@ function invoiceDocPdf_(inv) {
       tt.taxes.forEach(function (t) { rows.push([t.name + " (" + t.rate + "%):", money_(t.amount)]); });
     }
     rows.push(["Total:", money_(inv.total), true]);
-    if (isInv) inv.payments.forEach(function (p) { rows.push(["Payment on " + fmtDate_(p.date) + (p.method ? " using a " + p.method : "") + ":", money_(p.amount)]); });
+    if (isInv) inv.payments.forEach(function (p) { rows.push([(p.kind === "Deposit" ? "Deposit" : "Payment") + " on " + fmtDate_(p.date) + (p.method ? " using a " + p.method : "") + ":", money_(p.amount)]); });
     var gap = body.appendParagraph("\u00a0"); gap.setSpacingAfter(0).editAsText().setFontSize(6);
     var tot = noBorder(body.appendTable([["", "", ""]]));
     tot.setColumnWidth(0, 160).setColumnWidth(1, 250).setColumnWidth(2, 90);
@@ -1243,7 +1243,7 @@ function receiptHtml_(inv, pay) {
   var due = Math.max(0, Math.round((inv.total - inv.paid) * 100) / 100), full = inv.status === "Paid";
   var h = '<html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222222;margin:0;padding:0;">' +
     '<div align="center">' + logo +
-    '<div style="font-size:34px;font-weight:bold;color:#14202b;margin-top:34px;">Payment Receipt</div>' +
+    '<div style="font-size:34px;font-weight:bold;color:#14202b;margin-top:34px;">' + (pay.kind === "Deposit" ? "Deposit Receipt" : "Payment Receipt") + '</div>' +
     '<div style="font-size:24px;font-weight:bold;margin-top:10px;">Invoice #' + inv.number + '</div>' +
     '<div style="font-size:18px;color:#555555;margin-top:10px;">for ' + esc_(inv.client) + '</div>' +
     '<div style="font-size:18px;color:#555555;margin-top:6px;">paid on ' + esc_(fmtDate_(pay.date)) + '</div>' +
@@ -1251,19 +1251,20 @@ function receiptHtml_(inv, pay) {
     CONFIG.BUSINESS_LINES.map(esc_).join("<br>") + '<br>' + esc_(CONFIG.BUSINESS_PHONE) + '<br>' + esc_(CONFIG.BUSINESS_EMAIL) + '</div>' +
     '<div style="border-top:1px solid #d5dde3;margin:30px 0 26px 0;"></div>' +
     '<table width="88%" cellpadding="0" cellspacing="0" style="border-top:1px solid #d5dde3;border-bottom:1px solid #d5dde3;"><tr><td align="center" style="padding:22px 0;font-size:22px;">' +
-    'Payment Amount: <b>' + money_(pay.amount) + ' ' + CONFIG.CURRENCY_CODE + '</b></td></tr></table>';
+    '' + (pay.kind === "Deposit" ? "Deposit Amount" : "Payment Amount") + ': <b>' + money_(pay.amount) + ' ' + CONFIG.CURRENCY_CODE + '</b></td></tr></table>';
   if (pay.method) h += '<div style="color:#667780;margin-top:12px;">Paid by ' + esc_(pay.method) + '</div>';
   if (full) {
     h += '<div style="margin-top:34px;"><img src="data:image/png;base64,' + STAMP_B64 + '" width="260" style="width:260px;"></div>';
   } else {
     h += '<div style="margin-top:30px;font-size:16px;color:#555555;">Invoice total ' + money_(inv.total) + ' &nbsp;·&nbsp; Balance remaining <b>' + money_(due) + '</b></div>';
+    if (pay.kind === "Deposit") h += '<div style="margin-top:14px;font-size:15px;color:#555555;">Thank you. Your deposit secures your photoshoot date. The remaining balance is due on the day of the photoshoot.</div>';
   }
   h += '<div style="margin-top:40px;color:#888888;">' + esc_(CONFIG.INVOICE_FOOTER) + '</div></div></body></html>';
   return h;
 }
 
 function receiptPdf_(inv, pay) {
-  var label = "Receipt - Invoice " + inv.number + " - " + inv.client.replace(/[^\w .-]/g, "");
+  var label = (pay.kind === "Deposit" ? "Deposit Receipt" : "Receipt") + " - Invoice " + inv.number + " - " + inv.client.replace(/[^\w .-]/g, "");
   return Utilities.newBlob(receiptHtml_(inv, pay), "text/html", label + ".html").getAs("application/pdf").setName(label + ".pdf");
 }
 
@@ -1271,8 +1272,8 @@ function emailReceipt_(inv, pay) {
   if (!validEmail_(inv.email)) return false;
   var due = Math.max(0, Math.round((inv.total - inv.paid) * 100) / 100), first = inv.client.split(" ")[0];
   mail_({ to: inv.email, replyTo: CONFIG.OWNER_EMAIL, name: CONFIG.BUSINESS_NAME,
-    subject: "Receipt for Invoice #" + inv.number + " from " + CONFIG.BUSINESS_NAME,
-    body: "Hi " + first + ",\n\nThank you! We received your payment of " + money_(pay.amount) + " on " + fmtDate_(pay.date) + ".\n\n" +
+    subject: (pay.kind === "Deposit" ? "Deposit receipt" : "Receipt") + " for Invoice #" + inv.number + " from " + CONFIG.BUSINESS_NAME,
+    body: "Hi " + first + ",\n\nThank you! We received your " + (pay.kind === "Deposit" ? "deposit" : "payment") + " of " + money_(pay.amount) + " on " + fmtDate_(pay.date) + ".\n\n" +
       (due > 0 ? "Remaining balance on invoice #" + inv.number + ": " + money_(due) + "." : "Invoice #" + inv.number + " is now paid in full.") +
       "\n\nYour receipt is attached.\n\n– " + CONFIG.BUSINESS_NAME,
     attachments: [receiptPdf_(inv, pay)] });
@@ -1392,7 +1393,8 @@ function moneyApi_(d, me) {
     case "admin_inv_pay": {
       var p = getInv_(d.row), amt = Math.round((+d.amount) * 100) / 100;
       if (!p || p.type !== "Invoice" || p.status === "Void" || !(amt > 0) || amt > 1e8) return { ok: false, error: "invalid_input" };
-      p.payments.push({ date: isYmd_(d.date) ? d.date : todayStr_(), amount: amt, method: cleanText_(d.method, 40) || "bank payment" });
+      var pkind = d.kind === "Deposit" ? "Deposit" : d.kind === "Full payment" ? "Full payment" : "Payment";
+      p.payments.push({ date: isYmd_(d.date) ? d.date : todayStr_(), amount: amt, method: cleanText_(d.method, 40) || "bank payment", kind: pkind });
       setPaidStatus_(p);
       writeInv_(p);
       var rsent = false;
