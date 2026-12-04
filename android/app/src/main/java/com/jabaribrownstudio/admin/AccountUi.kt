@@ -72,6 +72,9 @@ fun AccountTab(vm: MainViewModel, pad: PaddingValues) {
         if (vm.mode == "worker") OutlinedButton(onClick = { renaming = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Change username") }
         if (vm.mode == "worker") OutlinedButton(onClick = { changing = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Change password") }
         OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Sign out") }
+        val vctx = androidx.compose.ui.platform.LocalContext.current
+        val ver = remember { runCatching { vctx.packageManager.getPackageInfo(vctx.packageName, 0).versionName }.getOrNull() ?: "" }
+        if (ver.isNotBlank()) Text("App version $ver", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (me?.role != "Owner") Text("Only the owner can add or manage team members.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (showTeam) TeamSheet(vm) { showTeam = false }
