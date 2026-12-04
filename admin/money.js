@@ -83,7 +83,7 @@
     const overdue = i.type === "Invoice" && ["Sent", "Partial"].indexOf(i.status) > -1 && i.due && i.due < today();
     return '<button type="button" class="invrow" data-inv="' + i.row + '"><div><b>#' + i.number + " " + A.esc(i.client) + "</b><small>" + fdate(i.date) +
       (made ? " · invoice #" + made.number : "") + (overdue ? ' · <span class="bad-t">Overdue ' + cash(i.total - i.paid) + "</span>" : "") +
-      '</small></div><div class="r"><b>' + cash(i.total) + '</b><span class="pill st-' + A.esc(i.status) + '">' + A.esc(i.status) + "</span></div></button>";
+      '</small>' + (i.type === "Invoice" && i.status !== "Void" ? '<small class="left"><b>' + (i.total - i.paid > 0.004 ? "Paid " + cash(i.paid) + " · Left " + cash(i.total - i.paid) : "Paid in full") + "</b></small>" : "") + '</div><div class="r"><b>' + cash(i.total) + '</b><span class="pill st-' + A.esc(i.status) + '">' + A.esc(i.status) + "</span></div></button>";
   }
   /* ---------- clients ---------- */
   async function loadClients(quiet) {

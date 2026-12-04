@@ -223,3 +223,4 @@ input[type=search] { width: 100%; min-height: 46px; padding: 10px 12px; border: 
 #money-root .stat b { font-size: 16px; }
 #money-root .bars { height: 48px; }
 #money-root .card { padding: 10px 12px; }
+.invrow .left { display: block; margin-top: 2px; }

@@ -171,6 +171,11 @@ fun InvoicesTab(vm: MainViewModel, pad: PaddingValues) {
                                 Column(Modifier.weight(1f)) {
                                     Text("#${inv.number} · ${inv.client}", style = MaterialTheme.typography.titleMedium, maxLines = 1)
                                     Text(Fmt.date(inv.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                    if (inv.isInvoice && inv.status != "Void") Text(
+                                        if (inv.owing > 0.004) "Paid ${Fmt.cash(inv.paid)} · Left ${Fmt.cash(inv.owing)}" else "Paid in full",
+                                        color = if (inv.owing > 0.004) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(Fmt.cash(inv.total), style = MaterialTheme.typography.titleMedium)
