@@ -61,6 +61,21 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var updateNote by mutableStateOf("")
+
+    /** Manual "Check for updates": says whether a newer build exists, and shows the install prompt if so. */
+    fun checkUpdateNow() {
+        viewModelScope.launch {
+            updateNote = "Checking…"
+            val body = Net.get("https://api.github.com/repos/jabaribrownstudio/booking/releases/tags/android-latest")
+            val latest = try { body?.let { b -> Regex("Build (\\d+)").find(JSONObject(b).optString("body"))?.groupValues?.get(1)?.toIntOrNull() } } catch (e: Exception) { null }
+            val mine = try { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode } catch (e: Exception) { Long.MAX_VALUE }
+            if (latest == null) updateNote = "Couldn't check right now. Check your connection and try again."
+            else if (latest > mine) { updateNote = "A newer version (1.$latest) is ready."; updateAvailable = true }
+            else updateNote = "You're on the latest version."
+        }
+    }
+
     init {
         checkUpdate()
         if (store.signedIn) {

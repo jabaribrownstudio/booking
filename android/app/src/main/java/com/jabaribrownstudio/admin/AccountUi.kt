@@ -74,6 +74,8 @@ fun AccountTab(vm: MainViewModel, pad: PaddingValues) {
         OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Sign out") }
         val vctx = androidx.compose.ui.platform.LocalContext.current
         val ver = remember { runCatching { vctx.packageManager.getPackageInfo(vctx.packageName, 0).versionName }.getOrNull() ?: "" }
+        OutlinedButton(onClick = { vm.checkUpdateNow() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Check for Updates") }
+        if (vm.updateNote.isNotBlank()) Text(vm.updateNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (ver.isNotBlank()) Text("App version $ver", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (me?.role != "Owner") Text("Only the owner can add or manage team members.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
