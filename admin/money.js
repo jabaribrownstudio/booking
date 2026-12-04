@@ -261,11 +261,12 @@
       '<div class="li sub"><span>Subtotal</span><span>' + cash(t.subtotal) + "</span></div>" + (t.discount ? '<div class="li sub"><span>Discount' + (i.discount && i.discount.type === "percent" ? " (" + qtyText(i.discount.value) + "%)" : "") + "</span><span>−" + cash(t.discount) + "</span></div>" : "") +
       t.taxes.map((x) => '<div class="li sub"><span>' + A.esc(x.name) + " (" + qtyText(x.rate) + "%)</span><span>" + cash(x.amount) + "</span></div>").join("") +
       '<div class="li"><b>Total</b><b>' + cash(i.total) + "</b></div>" + (isInv ? '<div class="li sub"><span>Paid</span><span>' + cash(i.paid) + '</span></div><div class="li"><b>Amount due</b><b>' + cash(owing) + "</b></div>" : "") + "</div>";
-    if (isInv && i.payments.length) h += "<b class=\"lbl\">Payments</b>" + i.payments.map((p, k) => '<div class="li pay"><span>' + (p.kind === "Deposit" ? "Deposit · " : "") + fdate(p.date) + " · " + A.esc(p.method) + " · <b>" + cash(p.amount) + '</b></span><span><button type="button" class="btn sm" data-rc="' + k + '">Receipt PDF</button> <button type="button" class="btn sm" data-re="' + k + '">Email receipt</button> <button type="button" class="btn sm bad" data-up="' + k + '">Remove</button></span></div>').join("");
+    if (isInv && i.payments.length) h += "<b class=\"lbl\">Payments</b>" + i.payments.map((p, k) => '<div class="li pay"><span>' + (p.kind === "Refund" ? "Refund · " : p.kind === "Deposit" ? "Deposit · " : "") + fdate(p.date) + " · " + A.esc(p.method) + " · <b>" + (p.amount < 0 ? "−" + cash(-p.amount) : cash(p.amount)) + '</b></span><span><button type="button" class="btn sm" data-rc="' + k + '">Receipt PDF</button> <button type="button" class="btn sm" data-re="' + k + '">Email receipt</button> <button type="button" class="btn sm bad" data-up="' + k + '">Remove</button></span></div>').join("");
     if (i.notes) h += '<p class="muted"><b>Notes:</b> ' + A.esc(i.notes) + "</p>";
     const canEdit = !isInv || (i.status !== "Paid" && i.status !== "Void");
     h += '<div class="acts">';
     if (isInv && i.status !== "Void" && i.status !== "Paid") h += '<button type="button" class="btn primary" id="d-pay">Record payment</button>';
+    if (isInv && i.paid > 0) h += '<button type="button" class="btn" id="d-refund">Issue Refund</button>';
     if (isInv && ["Sent", "Partial", "Draft"].indexOf(i.status) > -1 && owing > 0) h += '<button type="button" class="btn" id="d-remind">Send payment reminder</button>';
     if (!isInv && i.status !== "Declined" && !made) h += '<button type="button" class="btn primary" id="d-convert">Convert to invoice</button>';
     if (made) h += '<button type="button" class="btn" id="d-viewmade">View invoice #' + made.number + "</button>";
@@ -279,6 +280,7 @@
     const m = modal(h, true), on = (id, fn) => { const b = m.q(id); if (b) b.addEventListener("click", (e) => savedBusy(e.target, null, () => fn(e))); };
     const done = (msg) => { A.toast(msg); load(true).then(() => { }); };
     on("#d-pay", () => paymentDialog(i, m));
+    on("#d-refund", () => refundDialog(i, m));
     on("#d-remind", async () => { const j = await A.api("admin_inv_remind", { row: i.row }); A.toast(j.ok ? "Payment reminder sent" : j.error === "no_email" ? "Add the client's email address first." : "Couldn't send the reminder.", !j.ok); });
     on("#d-convert", () => { m.close(); convertDialog(i); });
     on("#d-viewmade", () => { m.close(); M.section = "Invoices"; M.pay = "All"; render(); detail(made.row); });
@@ -309,6 +311,18 @@
       if (!(amount > 0)) { m.q("#p-err").textContent = "Enter the amount received."; return; }
       const j = await A.api("admin_inv_pay", { row: i.row, amount, date: m.q("#p-date").value, method: m.q("#p-method").value, receipt: !!(m.q("#p-rec") && m.q("#p-rec").checked), kind: m.q("#p-kind").value });
       if (j.ok) { m.close(); parent.close(); A.toast(j.receiptSent ? "Payment saved and receipt emailed" : "Payment saved"); load(true); } else m.q("#p-err").textContent = "Couldn't save the payment.";
+    }));
+  }
+
+  function refundDialog(i, parent) {
+    const m = modal(head("Issue Refund") + '<p class="muted">Paid so far: ' + cash(i.paid) + '</p><label>Refund amount<input id="r-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="r-date" type="date"></label><label>Method<input id="r-method" value="bank payment"></label></div>' +
+      (i.email ? '<label class="check"><input type="checkbox" id="r-rec" checked> Email a refund receipt to the client</label>' : "") + '<p class="err" id="r-err"></p><button class="btn primary block" id="r-save" type="button">Refund</button>');
+    m.q("#r-amt").value = i.paid.toFixed(2); m.q("#r-date").value = today();
+    m.q("#r-save").addEventListener("click", (e) => savedBusy(e.target, "Saving…", async () => {
+      const amount = parseFloat(m.q("#r-amt").value);
+      if (!(amount > 0) || amount > i.paid + 0.005) { m.q("#r-err").textContent = "Enter an amount up to " + cash(i.paid) + "."; return; }
+      const j = await A.api("admin_inv_refund", { row: i.row, amount, date: m.q("#r-date").value, method: m.q("#r-method").value, receipt: !!(m.q("#r-rec") && m.q("#r-rec").checked) });
+      if (j.ok) { m.close(); parent.close(); A.toast(j.receiptSent ? "Refund saved and receipt emailed" : "Refund saved"); load(true); } else m.q("#r-err").textContent = j.error === "too_much" ? "That's more than was paid." : "Couldn't save the refund.";
     }));
   }
 

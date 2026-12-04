@@ -419,6 +419,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun refundInvoice(row: Int, amount: Double, date: String, method: String, receipt: Boolean) {
+        viewModelScope.launch {
+            busy = true
+            val r = act("admin_inv_refund", JSONObject().put("row", row).put("amount", amount).put("date", date).put("method", method).put("receipt", receipt))
+            busy = false
+            moneyDone(r, if (r?.json?.optBoolean("receiptSent") == true) "Refund recorded and receipt emailed" else "Refund recorded", if (r?.error == "too_much") "That's more than was paid." else "Couldn't record that refund.")
+        }
+    }
+
     fun emailReceipt(row: Int, index: Int) {
         viewModelScope.launch {
             busy = true

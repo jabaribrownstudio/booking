@@ -16,7 +16,7 @@ const ACTION_MIN = {
   admin_list: "Staff", admin_status: "Staff", admin_add: "Staff", admin_remind_booking: "Staff", admin_push_register: "Staff", admin_push_unregister: "Staff",
   admin_hours: "Manager", admin_off_add: "Manager", admin_off_remove: "Manager", admin_settings: "Manager",
   // invoices, estimates and money
-  admin_money: "Manager", admin_inv_save: "Manager", admin_inv_send: "Manager", admin_inv_pay: "Manager", admin_inv_unpay: "Manager",
+  admin_money: "Manager", admin_inv_save: "Manager", admin_inv_send: "Manager", admin_inv_pay: "Manager", admin_inv_refund: "Manager", admin_inv_unpay: "Manager",
   admin_inv_status: "Manager", admin_inv_convert: "Manager", admin_inv_remind: "Manager", admin_inv_pdf: "Manager", admin_inv_receipt: "Manager", admin_inv_delete: "Manager",
   admin_fee_add: "Manager", admin_fee_remove: "Manager", admin_fee_update: "Manager", admin_tax_add: "Manager", admin_tax_remove: "Manager",
   admin_clients: "Manager", admin_client_save: "Manager", admin_client_delete: "Manager"

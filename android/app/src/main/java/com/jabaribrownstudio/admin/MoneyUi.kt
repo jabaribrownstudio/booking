@@ -277,6 +277,7 @@ private fun Mini(label: String, n: Double, on: androidx.compose.ui.graphics.Colo
 private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, onEdit: () -> Unit, onConverted: (Int) -> Unit) {
     val ctx = LocalContext.current
     var paying by remember { mutableStateOf(false) }
+    var refunding by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var converting by remember { mutableStateOf<Invoice?>(null) }
     converting?.let { e -> ConvertDialog(vm, e, onClose = { converting = null }) { r -> converting = null; onConverted(r); onClose() } }
@@ -318,8 +319,8 @@ private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, 
                 inv.payments.forEachIndexed { i, p ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var pm by remember { mutableStateOf(false) }
-                        Text((if (p.kind == "Deposit") "Deposit" else "Paid") + " ${Fmt.date(p.date)} · ${p.method}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(Fmt.cash(p.amount))
+                        Text((if (p.kind == "Refund") "Refunded" else if (p.kind == "Deposit") "Deposit" else "Paid") + " ${Fmt.date(p.date)} · ${p.method}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(if (p.amount < 0) "-" + Fmt.cash(-p.amount) else Fmt.cash(p.amount))
                         Box {
                             TextButton(onClick = { pm = true }) { Text("Receipt") }
                             DropdownMenu(expanded = pm, onDismissRequest = { pm = false }) {
@@ -336,6 +337,7 @@ private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, 
             Spacer(Modifier.height(4.dp))
             if (inv.isInvoice && inv.status in listOf("Sent", "Partial", "Draft") && inv.owing > 0) OutlinedButton(onClick = { vm.remindInvoice(inv.row) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Send payment reminder") }
             if (inv.isInvoice && inv.status != "Void" && inv.status != "Paid") Button(onClick = { paying = true }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Record payment") }
+            if (inv.isInvoice && inv.paid > 0) OutlinedButton(onClick = { refunding = true }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Issue Refund") }
             if (!inv.isInvoice && inv.status != "Declined" && m0(vm, inv) == null) Button(onClick = { converting = inv }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Convert to invoice") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.sendInvoice(inv.row) }, enabled = !vm.busy && inv.status != "Void", contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.weight(1f)) { Text(if (inv.sent.isBlank()) "Email it" else "Email again", maxLines = 1, softWrap = false, fontSize = 13.sp) }
@@ -359,6 +361,7 @@ private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, 
             }
         }
     }
+    if (refunding) RefundDialog(inv, onDismiss = { refunding = false }) { amt, date, method, receipt -> refunding = false; vm.refundInvoice(inv.row, amt, date, method, receipt) }
     if (paying) PaymentDialog(inv, onDismiss = { paying = false }) { amt, date, method, receipt, kind -> paying = false; vm.payInvoice(inv.row, amt, date, method, receipt, kind) }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -401,6 +404,31 @@ private fun PaymentDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, 
             }
         },
         confirmButton = { TextButton(onClick = { val a = amount.toDoubleOrNull() ?: 0.0; if (a > 0) onSave(a, date, method, receipt && inv.email.isNotBlank(), kind) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun RefundDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, String, String, Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    var receipt by remember { mutableStateOf(inv.email.isNotBlank()) }
+    var amount by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", inv.paid)) }
+    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var method by remember { mutableStateOf("bank payment") }
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text("Issue Refund") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Paid so far: ${Fmt.cash(inv.paid)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Refund amount (${AppConfig.CURRENCY})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedButton(onClick = { pickDate(ctx, date) { date = it } }, modifier = Modifier.fillMaxWidth()) { Text(Fmt.date(date)) }
+                OutlinedTextField(method, { method = it }, label = { Text("Refunded by (bank payment, cash…)") }, singleLine = true)
+                if (inv.email.isNotBlank()) Row(Modifier.fillMaxWidth().clickable { receipt = !receipt }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = receipt, onCheckedChange = { receipt = it }); Text("Email a refund receipt to the client")
+                } else Text("No client email, so no receipt will be sent.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { val a = amount.toDoubleOrNull() ?: 0.0; if (a > 0 && a <= inv.paid + 0.005) onSave(a, date, method, receipt && inv.email.isNotBlank()) }) { Text("Refund") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

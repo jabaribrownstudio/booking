@@ -730,7 +730,7 @@ var PACKAGE_DETAILS = {
   "professional headshot": { price: 7500, title: "Professional Headshot", lines: ["Duration: 20 minutes", "5 Retouched Images", "1 Outfit", "1 Studio Setup"] }
 };
 
-var MONEY_ACTIONS = { admin_fee_update: 1, admin_tax_add: 1, admin_tax_remove: 1, admin_inv_receipt: 1, admin_money: 1, admin_inv_save: 1, admin_inv_send: 1, admin_inv_pay: 1, admin_inv_unpay: 1, admin_inv_status: 1,
+var MONEY_ACTIONS = { admin_fee_update: 1, admin_tax_add: 1, admin_tax_remove: 1, admin_inv_receipt: 1, admin_money: 1, admin_inv_save: 1, admin_inv_send: 1, admin_inv_pay: 1, admin_inv_refund: 1, admin_inv_unpay: 1, admin_inv_status: 1,
                       admin_inv_convert: 1, admin_inv_remind: 1, admin_inv_pdf: 1, admin_inv_delete: 1, admin_fee_add: 1, admin_fee_remove: 1, admin_clients: 1, admin_client_save: 1, admin_client_delete: 1 };
 
 function safeJson_(v, fallback) { try { var x = JSON.parse(String(v)); return x == null ? fallback : x; } catch (e) { return fallback; } }
@@ -1020,7 +1020,7 @@ function invoiceHtml_(inv) {
   h += tr("<b>Total:</b>", money_(inv.total));
   if (isInv) {
     inv.payments.forEach(function (p) {
-      h += tr((p.kind === "Deposit" ? "Deposit" : "Payment") + " on " + fmtDate_(p.date) + (p.method ? " using a " + esc_(p.method) : "") + ":", money_(p.amount));
+      h += tr((p.kind === "Refund" ? "Refund" : p.kind === "Deposit" ? "Deposit" : "Payment") + " on " + fmtDate_(p.date) + (p.method ? " using a " + esc_(p.method) : "") + ":", (p.amount < 0 ? "-" : "") + money_(Math.abs(p.amount)));
     });
     h += '<tr><td colspan="2" style="border-top:2px solid #9a9a9a;font-size:2px;">&nbsp;</td></tr>' + tr("Amount Due (" + CONFIG.CURRENCY_CODE + "):", money_(due), true);
   }
@@ -1162,7 +1162,7 @@ function invoiceDocPdf_(inv) {
       tt.taxes.forEach(function (t) { rows.push([t.name + " (" + t.rate + "%):", money_(t.amount)]); });
     }
     rows.push(["Total:", money_(inv.total), true]);
-    if (isInv) inv.payments.forEach(function (p) { rows.push([(p.kind === "Deposit" ? "Deposit" : "Payment") + " on " + fmtDate_(p.date) + (p.method ? " using a " + p.method : "") + ":", money_(p.amount)]); });
+    if (isInv) inv.payments.forEach(function (p) { rows.push([(p.kind === "Refund" ? "Refund" : p.kind === "Deposit" ? "Deposit" : "Payment") + " on " + fmtDate_(p.date) + (p.method ? " using a " + p.method : "") + ":", (p.amount < 0 ? "-" : "") + money_(Math.abs(p.amount))]); });
     var gap = body.appendParagraph("\u00a0"); gap.setSpacingAfter(0).editAsText().setFontSize(6);
     var tot = noBorder(body.appendTable([["", "", ""]]));
     tot.setColumnWidth(0, 160).setColumnWidth(1, 250).setColumnWidth(2, 90);
@@ -1243,17 +1243,17 @@ function receiptHtml_(inv, pay) {
   var due = Math.max(0, Math.round((inv.total - inv.paid) * 100) / 100), full = inv.status === "Paid";
   var h = '<html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222222;margin:0;padding:0;">' +
     '<div align="center">' + logo +
-    '<div style="font-size:34px;font-weight:bold;color:#14202b;margin-top:34px;">' + (pay.kind === "Deposit" ? "Deposit Receipt" : "Payment Receipt") + '</div>' +
+    '<div style="font-size:34px;font-weight:bold;color:#14202b;margin-top:34px;">' + (pay.kind === "Refund" ? "Refund Receipt" : pay.kind === "Deposit" ? "Deposit Receipt" : "Payment Receipt") + '</div>' +
     '<div style="font-size:24px;font-weight:bold;margin-top:10px;">Invoice #' + inv.number + '</div>' +
     '<div style="font-size:18px;color:#555555;margin-top:10px;">for ' + esc_(inv.client) + '</div>' +
-    '<div style="font-size:18px;color:#555555;margin-top:6px;">paid on ' + esc_(fmtDate_(pay.date)) + '</div>' +
+    '<div style="font-size:18px;color:#555555;margin-top:6px;">' + (pay.kind === "Refund" ? "refunded" : "paid") + ' on ' + esc_(fmtDate_(pay.date)) + '</div>' +
     '<div style="margin-top:34px;line-height:1.7;color:#455560;font-size:15px;"><b>' + esc_(CONFIG.BUSINESS_NAME) + '</b><br>' +
     CONFIG.BUSINESS_LINES.map(esc_).join("<br>") + '<br>' + esc_(CONFIG.BUSINESS_PHONE) + '<br>' + esc_(CONFIG.BUSINESS_EMAIL) + '</div>' +
     '<div style="border-top:1px solid #d5dde3;margin:30px 0 26px 0;"></div>' +
     '<table width="88%" cellpadding="0" cellspacing="0" style="border-top:1px solid #d5dde3;border-bottom:1px solid #d5dde3;"><tr><td align="center" style="padding:22px 0;font-size:22px;">' +
-    '' + (pay.kind === "Deposit" ? "Deposit Amount" : "Payment Amount") + ': <b>' + money_(pay.amount) + ' ' + CONFIG.CURRENCY_CODE + '</b></td></tr></table>';
-  if (pay.method) h += '<div style="color:#667780;margin-top:12px;">Paid by ' + esc_(pay.method) + '</div>';
-  if (full) {
+    '' + (pay.kind === "Refund" ? "Refund Amount" : pay.kind === "Deposit" ? "Deposit Amount" : "Payment Amount") + ': <b>' + money_(Math.abs(pay.amount)) + ' ' + CONFIG.CURRENCY_CODE + '</b></td></tr></table>';
+  if (pay.method) h += '<div style="color:#667780;margin-top:12px;">' + (pay.kind === "Refund" ? "Refunded by " : "Paid by ") + esc_(pay.method) + '</div>';
+  if (full && pay.kind !== "Refund") {
     h += '<div style="margin-top:34px;"><img src="data:image/png;base64,' + STAMP_B64 + '" width="260" style="width:260px;"></div>';
   } else {
     h += '<div style="margin-top:30px;font-size:16px;color:#555555;">Invoice total ' + money_(inv.total) + ' &nbsp;·&nbsp; Balance remaining <b>' + money_(due) + '</b></div>';
@@ -1264,7 +1264,7 @@ function receiptHtml_(inv, pay) {
 }
 
 function receiptPdf_(inv, pay) {
-  var label = (pay.kind === "Deposit" ? "Deposit Receipt" : "Receipt") + " - Invoice " + inv.number + " - " + inv.client.replace(/[^\w .-]/g, "");
+  var label = (pay.kind === "Refund" ? "Refund Receipt" : pay.kind === "Deposit" ? "Deposit Receipt" : "Receipt") + " - Invoice " + inv.number + " - " + inv.client.replace(/[^\w .-]/g, "");
   return Utilities.newBlob(receiptHtml_(inv, pay), "text/html", label + ".html").getAs("application/pdf").setName(label + ".pdf");
 }
 
@@ -1272,9 +1272,9 @@ function emailReceipt_(inv, pay) {
   if (!validEmail_(inv.email)) return false;
   var due = Math.max(0, Math.round((inv.total - inv.paid) * 100) / 100), first = inv.client.split(" ")[0];
   mail_({ to: inv.email, replyTo: CONFIG.OWNER_EMAIL, name: CONFIG.BUSINESS_NAME,
-    subject: (pay.kind === "Deposit" ? "Deposit receipt" : "Receipt") + " for Invoice #" + inv.number + " from " + CONFIG.BUSINESS_NAME,
-    body: "Hi " + first + ",\n\nThank you! We received your " + (pay.kind === "Deposit" ? "deposit" : "payment") + " of " + money_(pay.amount) + " on " + fmtDate_(pay.date) + ".\n\n" +
-      (due > 0 ? "Remaining balance on invoice #" + inv.number + ": " + money_(due) + "." : "Invoice #" + inv.number + " is now paid in full.") +
+    subject: (pay.kind === "Refund" ? "Refund receipt" : pay.kind === "Deposit" ? "Deposit receipt" : "Receipt") + " for Invoice #" + inv.number + " from " + CONFIG.BUSINESS_NAME,
+    body: "Hi " + first + ",\n\n" + (pay.kind === "Refund" ? "We have refunded " + money_(Math.abs(pay.amount)) + " on " + fmtDate_(pay.date) + " for invoice #" + inv.number + ".\n\n" : "Thank you! We received your " + (pay.kind === "Deposit" ? "deposit" : "payment") + " of " + money_(pay.amount) + " on " + fmtDate_(pay.date) + ".\n\n") +
+      (pay.kind === "Refund" ? "" : due > 0 ? "Remaining balance on invoice #" + inv.number + ": " + money_(due) + "." : "Invoice #" + inv.number + " is now paid in full.") +
       "\n\nYour receipt is attached.\n\n– " + CONFIG.BUSINESS_NAME,
     attachments: [receiptPdf_(inv, pay)] });
   return true;
@@ -1402,6 +1402,21 @@ function moneyApi_(d, me) {
         try { rsent = emailReceipt_(p, p.payments[p.payments.length - 1]); } catch (re) { console.error("receipt: " + re); }
       }
       return { ok: true, receiptSent: rsent };
+    }
+
+    case "admin_inv_refund": {
+      var rf = getInv_(d.row), ramt = Math.round((+d.amount) * 100) / 100;
+      if (!rf || rf.type !== "Invoice" || !(ramt > 0) || ramt > 1e8) return { ok: false, error: "invalid_input" };
+      var have = 0; rf.payments.forEach(function (x) { have += +x.amount || 0; });
+      if (ramt > have + 0.005) return { ok: false, error: "too_much" };
+      rf.payments.push({ date: isYmd_(d.date) ? d.date : todayStr_(), amount: -ramt, method: cleanText_(d.method, 40) || "bank payment", kind: "Refund" });
+      if (rf.status === "Void") rf.paid = Math.round((have - ramt) * 100) / 100; else setPaidStatus_(rf);
+      writeInv_(rf);
+      var rfs = false;
+      if (d.receipt !== false && validEmail_(rf.email)) {
+        try { rfs = emailReceipt_(rf, rf.payments[rf.payments.length - 1]); } catch (re2) { console.error("refund receipt: " + re2); }
+      }
+      return { ok: true, receiptSent: rfs };
     }
 
     case "admin_inv_receipt": {
