@@ -415,12 +415,17 @@ private fun RefundDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, S
     var amount by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", inv.paid)) }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
     var method by remember { mutableStateOf("bank payment") }
+    var full by remember { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text("Issue Refund") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Paid so far: ${Fmt.cash(inv.paid)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Refund amount (${AppConfig.CURRENCY})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = full, onClick = { full = true; amount = String.format(java.util.Locale.US, "%.2f", inv.paid) }, label = { Text("Full refund", maxLines = 1, softWrap = false) })
+                    FilterChip(selected = !full, onClick = { full = false; amount = "" }, label = { Text("Partial refund", maxLines = 1, softWrap = false) })
+                }
+                OutlinedTextField(amount, { v -> amount = v.filter { c -> c.isDigit() || c == '.' }; full = (amount.toDoubleOrNull() ?: -1.0) >= inv.paid - 0.005 }, label = { Text("Refund amount (${AppConfig.CURRENCY})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedButton(onClick = { pickDate(ctx, date) { date = it } }, modifier = Modifier.fillMaxWidth()) { Text(Fmt.date(date)) }
                 OutlinedTextField(method, { method = it }, label = { Text("Refunded by (bank payment, cash…)") }, singleLine = true)
                 if (inv.email.isNotBlank()) Row(Modifier.fillMaxWidth().clickable { receipt = !receipt }, verticalAlignment = Alignment.CenterVertically) {

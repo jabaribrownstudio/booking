@@ -315,9 +315,11 @@
   }
 
   function refundDialog(i, parent) {
-    const m = modal(head("Issue Refund") + '<p class="muted">Paid so far: ' + cash(i.paid) + '</p><label>Refund amount<input id="r-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="r-date" type="date"></label><label>Method<input id="r-method" value="bank payment"></label></div>' +
+    const m = modal(head("Issue Refund") + '<p class="muted">Paid so far: ' + cash(i.paid) + '</p><label>Refund type<select id="r-kind"><option value="full">Full refund</option><option value="part">Partial refund</option></select></label><label>Refund amount<input id="r-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="r-date" type="date"></label><label>Method<input id="r-method" value="bank payment"></label></div>' +
       (i.email ? '<label class="check"><input type="checkbox" id="r-rec" checked> Email a refund receipt to the client</label>' : "") + '<p class="err" id="r-err"></p><button class="btn primary block" id="r-save" type="button">Refund</button>');
     m.q("#r-amt").value = i.paid.toFixed(2); m.q("#r-date").value = today();
+    m.q("#r-kind").addEventListener("change", (e) => { m.q("#r-amt").value = e.target.value === "full" ? i.paid.toFixed(2) : ""; if (e.target.value === "part") m.q("#r-amt").focus(); });
+    m.q("#r-amt").addEventListener("input", () => { m.q("#r-kind").value = parseFloat(m.q("#r-amt").value) >= i.paid - 0.005 ? "full" : "part"; });
     m.q("#r-save").addEventListener("click", (e) => savedBusy(e.target, "Saving…", async () => {
       const amount = parseFloat(m.q("#r-amt").value);
       if (!(amount > 0) || amount > i.paid + 0.005) { m.q("#r-err").textContent = "Enter an amount up to " + cash(i.paid) + "."; return; }
