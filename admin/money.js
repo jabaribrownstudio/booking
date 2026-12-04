@@ -315,15 +315,26 @@
   }
 
   function refundDialog(i, parent) {
-    const m = modal(head("Issue Refund") + '<p class="muted">Paid so far: ' + cash(i.paid) + '</p><label>Refund type<select id="r-kind"><option value="full">Full refund</option><option value="part">Partial refund</option></select></label><label>Refund amount<input id="r-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="r-date" type="date"></label><label>Method<input id="r-method" value="bank payment"></label></div>' +
+    const dep = Math.min(i.payments.filter((p) => p.kind === "Deposit").reduce((a, p) => a + p.amount, 0), i.paid);
+    const m = modal(head("Issue Refund") + '<p class="muted">Paid so far: ' + cash(i.paid) + '</p><label>Refund type<select id="r-kind">' + (dep > 0 ? '<option value="dep">Deposit</option>' : "") + '<option value="full">Full payment</option><option value="pct">Percentage</option><option value="part">Custom amount</option></select></label><label id="r-pctw" hidden>Percent of what was paid (%)<input id="r-pct" type="number" min="0" max="100" step="any" value="50"></label><label>Refund amount<input id="r-amt" type="number" min="0" step="0.01"></label><div class="grid2"><label>Date<input id="r-date" type="date"></label><label>Method<input id="r-method" value="bank payment"></label></div>' +
       (i.email ? '<label class="check"><input type="checkbox" id="r-rec" checked> Email a refund receipt to the client</label>' : "") + '<p class="err" id="r-err"></p><button class="btn primary block" id="r-save" type="button">Refund</button>');
-    m.q("#r-amt").value = i.paid.toFixed(2); m.q("#r-date").value = today();
-    m.q("#r-kind").addEventListener("change", (e) => { m.q("#r-amt").value = e.target.value === "full" ? i.paid.toFixed(2) : ""; if (e.target.value === "part") m.q("#r-amt").focus(); });
-    m.q("#r-amt").addEventListener("input", () => { m.q("#r-kind").value = parseFloat(m.q("#r-amt").value) >= i.paid - 0.005 ? "full" : "part"; });
+    const kindSel = m.q("#r-kind"), amt = m.q("#r-amt");
+    const apply = () => {
+      m.q("#r-pctw").hidden = kindSel.value !== "pct";
+      if (kindSel.value === "dep") amt.value = dep.toFixed(2);
+      else if (kindSel.value === "full") amt.value = i.paid.toFixed(2);
+      else if (kindSel.value === "pct") amt.value = (Math.round(i.paid * Math.min(100, Math.max(0, parseFloat(m.q("#r-pct").value) || 0))) / 100).toFixed(2);
+      else { amt.value = ""; amt.focus(); }
+    };
+    kindSel.value = dep > 0 && dep < i.paid - 0.005 ? "dep" : "full"; apply();
+    m.q("#r-date").value = today();
+    kindSel.addEventListener("change", apply); m.q("#r-pct").addEventListener("input", apply);
+    amt.addEventListener("input", () => { if (kindSel.value !== "part") { kindSel.value = "part"; m.q("#r-pctw").hidden = true; } });
     m.q("#r-save").addEventListener("click", (e) => savedBusy(e.target, "Saving…", async () => {
       const amount = parseFloat(m.q("#r-amt").value);
       if (!(amount > 0) || amount > i.paid + 0.005) { m.q("#r-err").textContent = "Enter an amount up to " + cash(i.paid) + "."; return; }
-      const j = await A.api("admin_inv_refund", { row: i.row, amount, date: m.q("#r-date").value, method: m.q("#r-method").value, receipt: !!(m.q("#r-rec") && m.q("#r-rec").checked) });
+      const j = await A.api("admin_inv_refund", { row: i.row, amount, date: m.q("#r-date").value, method: m.q("#r-method").value, receipt: !!(m.q("#r-rec") && m.q("#r-rec").checked),
+        note: amount >= i.paid - 0.005 ? "Full refund" : dep > 0 && Math.abs(amount - dep) < 0.01 ? "Deposit refund" : kindSel.value === "pct" ? "Partial refund (" + (parseFloat(m.q("#r-pct").value) || 0) + "%)" : "Partial refund" });
       if (j.ok) { m.close(); parent.close(); A.toast(j.receiptSent ? "Refund saved and receipt emailed" : "Refund saved"); load(true); } else m.q("#r-err").textContent = j.error === "too_much" ? "That's more than was paid." : "Couldn't save the refund.";
     }));
   }

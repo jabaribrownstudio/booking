@@ -361,7 +361,7 @@ private fun InvoiceDetail(vm: MainViewModel, inv: Invoice, onClose: () -> Unit, 
             }
         }
     }
-    if (refunding) RefundDialog(inv, onDismiss = { refunding = false }) { amt, date, method, receipt -> refunding = false; vm.refundInvoice(inv.row, amt, date, method, receipt) }
+    if (refunding) RefundDialog(inv, onDismiss = { refunding = false }) { amt, date, method, receipt, note -> refunding = false; vm.refundInvoice(inv.row, amt, date, method, receipt, note) }
     if (paying) PaymentDialog(inv, onDismiss = { paying = false }) { amt, date, method, receipt, kind -> paying = false; vm.payInvoice(inv.row, amt, date, method, receipt, kind) }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -409,23 +409,31 @@ private fun PaymentDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, 
 }
 
 @Composable
-private fun RefundDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, String, String, Boolean) -> Unit) {
+private fun RefundDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, String, String, Boolean, String) -> Unit) {
     val ctx = LocalContext.current
     var receipt by remember { mutableStateOf(inv.email.isNotBlank()) }
-    var amount by remember { mutableStateOf(String.format(java.util.Locale.US, "%.2f", inv.paid)) }
+    val depositPaid = minOf(inv.payments.filter { it.kind == "Deposit" }.sumOf { it.amount }, inv.paid)
+    fun f2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+    val depFirst = depositPaid > 0 && depositPaid < inv.paid - 0.005
+    var scope by remember { mutableStateOf(if (depFirst) "Deposit" else "Full") }
+    var pct by remember { mutableStateOf("50") }
+    var amount by remember { mutableStateOf(f2(if (depFirst) depositPaid else inv.paid)) }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
     var method by remember { mutableStateOf("bank payment") }
-    var full by remember { mutableStateOf(true) }
+    fun pctAmt(p: String) = f2(Math.round(inv.paid * (p.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)) / 100.0)
     AlertDialog(
         onDismissRequest = onDismiss, title = { Text("Issue Refund") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Paid so far: ${Fmt.cash(inv.paid)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = full, onClick = { full = true; amount = String.format(java.util.Locale.US, "%.2f", inv.paid) }, label = { Text("Full refund", maxLines = 1, softWrap = false) })
-                    FilterChip(selected = !full, onClick = { full = false; amount = "" }, label = { Text("Partial refund", maxLines = 1, softWrap = false) })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (depositPaid > 0) FilterChip(selected = scope == "Deposit", onClick = { scope = "Deposit"; amount = f2(depositPaid) }, label = { Text("Deposit") })
+                    FilterChip(selected = scope == "Full", onClick = { scope = "Full"; amount = f2(inv.paid) }, label = { Text("Full payment") })
+                    FilterChip(selected = scope == "Percent", onClick = { scope = "Percent"; amount = pctAmt(pct) }, label = { Text("Percentage") })
+                    FilterChip(selected = scope == "Custom", onClick = { scope = "Custom" }, label = { Text("Custom") })
                 }
-                OutlinedTextField(amount, { v -> amount = v.filter { c -> c.isDigit() || c == '.' }; full = (amount.toDoubleOrNull() ?: -1.0) >= inv.paid - 0.005 }, label = { Text("Refund amount (${AppConfig.CURRENCY})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                if (scope == "Percent") OutlinedTextField(pct, { pct = it.filter { c -> c.isDigit() || c == '.' }.take(5); amount = pctAmt(pct) }, label = { Text("Percent of what was paid (%)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(amount, { v -> amount = v.filter { c -> c.isDigit() || c == '.' }; scope = "Custom" }, label = { Text("Refund amount (${AppConfig.CURRENCY})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedButton(onClick = { pickDate(ctx, date) { date = it } }, modifier = Modifier.fillMaxWidth()) { Text(Fmt.date(date)) }
                 OutlinedTextField(method, { method = it }, label = { Text("Refunded by (bank payment, cash…)") }, singleLine = true)
                 if (inv.email.isNotBlank()) Row(Modifier.fillMaxWidth().clickable { receipt = !receipt }, verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +441,14 @@ private fun RefundDialog(inv: Invoice, onDismiss: () -> Unit, onSave: (Double, S
                 } else Text("No client email, so no receipt will be sent.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = { val a = amount.toDoubleOrNull() ?: 0.0; if (a > 0 && a <= inv.paid + 0.005) onSave(a, date, method, receipt && inv.email.isNotBlank()) }) { Text("Refund") } },
+        confirmButton = { TextButton(onClick = { val a = amount.toDoubleOrNull() ?: 0.0; if (a > 0 && a <= inv.paid + 0.005) {
+                val note = when {
+                    a >= inv.paid - 0.005 -> "Full refund"
+                    depositPaid > 0 && Math.abs(a - depositPaid) < 0.01 -> "Deposit refund"
+                    scope == "Percent" -> "Partial refund (" + pct.trimEnd('0').trimEnd('.') + "%)"
+                    else -> "Partial refund"
+                }
+                onSave(a, date, method, receipt && inv.email.isNotBlank(), note) } }) { Text("Refund") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
