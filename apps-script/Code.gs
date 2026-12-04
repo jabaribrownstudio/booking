@@ -1252,6 +1252,7 @@ function receiptHtml_(inv, pay) {
     '<div style="border-top:1px solid #d5dde3;margin:30px 0 26px 0;"></div>' +
     '<table width="88%" cellpadding="0" cellspacing="0" style="border-top:1px solid #d5dde3;border-bottom:1px solid #d5dde3;"><tr><td align="center" style="padding:22px 0;font-size:22px;">' +
     '' + (pay.kind === "Refund" ? "Refund Amount" : pay.kind === "Deposit" ? "Deposit Amount" : "Payment Amount") + ': <b>' + money_(Math.abs(pay.amount)) + ' ' + CONFIG.CURRENCY_CODE + '</b></td></tr></table>';
+  if (pay.kind === "Refund" && pay.note) h += '<div style="color:#667780;margin-top:12px;">' + esc_(pay.note) + '</div>';
   if (pay.method) h += '<div style="color:#667780;margin-top:12px;">' + (pay.kind === "Refund" ? "Refunded by " : "Paid by ") + esc_(pay.method) + '</div>';
   if (full && pay.kind !== "Refund") {
     h += '<div style="margin-top:34px;"><img src="data:image/png;base64,' + STAMP_B64 + '" width="260" style="width:260px;"></div>';
@@ -1409,7 +1410,7 @@ function moneyApi_(d, me) {
       if (!rf || rf.type !== "Invoice" || !(ramt > 0) || ramt > 1e8) return { ok: false, error: "invalid_input" };
       var have = 0; rf.payments.forEach(function (x) { have += +x.amount || 0; });
       if (ramt > have + 0.005) return { ok: false, error: "too_much" };
-      rf.payments.push({ date: isYmd_(d.date) ? d.date : todayStr_(), amount: -ramt, method: cleanText_(d.method, 40) || "bank payment", kind: "Refund" });
+      rf.payments.push({ date: isYmd_(d.date) ? d.date : todayStr_(), amount: -ramt, method: cleanText_(d.method, 40) || "bank payment", kind: "Refund", note: cleanText_(d.note, 60) });
       if (rf.status === "Void") rf.paid = Math.round((have - ramt) * 100) / 100; else setPaidStatus_(rf);
       writeInv_(rf);
       var rfs = false;
