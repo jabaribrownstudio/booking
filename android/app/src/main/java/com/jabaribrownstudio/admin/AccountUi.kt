@@ -36,9 +36,9 @@ fun AccountTab(vm: MainViewModel, pad: PaddingValues) {
     var changing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var showTeam by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Account", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
-        val ctx = androidx.compose.ui.platform.LocalContext.current
         val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) {
                 val b64 = prepareAvatar(ctx, uri)
@@ -76,7 +76,6 @@ fun AccountTab(vm: MainViewModel, pad: PaddingValues) {
                 androidx.compose.material3.Switch(checked = vm.bioLock, onCheckedChange = { if (it) vm.enableBio() else vm.disableBio() })
             }
         }
-        val ctx = androidx.compose.ui.platform.LocalContext.current
         var testMsg by remember { mutableStateOf("") }
         Card2 {
             Text("Notifications", style = MaterialTheme.typography.titleMedium)
