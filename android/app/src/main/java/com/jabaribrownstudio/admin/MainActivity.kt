@@ -19,6 +19,15 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crash = java.io.File(filesDir, "crash.txt")
+        if (crash.exists()) {
+            val trace = try { crash.readText() } catch (e: Exception) { "" }
+            val tv = android.widget.TextView(this).apply { text = "The app crashed last time. Please send a screenshot of this to Claude:\n\n" + trace; textSize = 11f; setPadding(32, 96, 32, 32); setTextIsSelectable(true) }
+            val btn = android.widget.Button(this).apply { text = "Open the app"; setOnClickListener { crash.delete(); recreate() } }
+            val col = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; addView(btn); addView(android.widget.ScrollView(this@MainActivity).apply { addView(tv) }) }
+            setContentView(col)
+            return
+        }
         enableEdgeToEdge()
         vm.askBio = { ok -> promptBio(ok) }
         vm.bioAvailable = canBio()
