@@ -15,39 +15,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF3A4046), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE2E6EA), onPrimaryContainer = Color(0xFF1B1F23),
-    secondary = Color(0xFF5C6670), secondaryContainer = Color(0xFFE2E6EA), onSecondaryContainer = Color(0xFF1B1F23),
-    background = Color(0xFFF4F5F7), onBackground = Color(0xFF1B1F23),
-    surface = Color.White, onSurface = Color(0xFF1B1F23),
-    surfaceVariant = Color(0xFFECEFF2), onSurfaceVariant = Color(0xFF5C6670),
-    surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF1F3F5), surfaceContainerHighest = Color(0xFFECEFF2),
-    outline = Color(0xFFB4BCC3), outlineVariant = Color(0xFFDDE2E6),
+    primary = Color(0xFF0A0A0A), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE6E6E6), onPrimaryContainer = Color(0xFF0A0A0A),
+    secondary = Color(0xFF5E5E5E), secondaryContainer = Color(0xFFE6E6E6), onSecondaryContainer = Color(0xFF0A0A0A),
+    background = Color(0xFFF2F2F2), onBackground = Color(0xFF0A0A0A),
+    surface = Color.White, onSurface = Color(0xFF0A0A0A),
+    surfaceVariant = Color(0xFFE9E9E9), onSurfaceVariant = Color(0xFF6B6B6B),
+    surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF0F0F0), surfaceContainerHighest = Color(0xFFE9E9E9),
+    outline = Color(0xFFB5B5B5), outlineVariant = Color(0xFFDDDDDD),
     error = Color(0xFFB3261E)
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFC5CCD1), onPrimary = Color(0xFF1B1F23),
-    primaryContainer = Color(0xFF3A4046), onPrimaryContainer = Color(0xFFF1F3F5),
-    secondary = Color(0xFFA9B2BA), secondaryContainer = Color(0xFF353B42), onSecondaryContainer = Color(0xFFF1F3F5),
-    background = Color(0xFF111417), onBackground = Color(0xFFF1F3F5),
-    surface = Color(0xFF1B1F23), onSurface = Color(0xFFF1F3F5),
-    surfaceVariant = Color(0xFF2A2F36), onSurfaceVariant = Color(0xFFA9B2BA),
-    surfaceContainerLow = Color(0xFF1B1F23), surfaceContainer = Color(0xFF1F2429), surfaceContainerHigh = Color(0xFF2A2F36), surfaceContainerHighest = Color(0xFF30363D),
-    outline = Color(0xFF5C6670), outlineVariant = Color(0xFF353B42),
+    primary = Color.White, onPrimary = Color(0xFF0A0A0A),
+    primaryContainer = Color(0xFF2E2E2E), onPrimaryContainer = Color(0xFFF2F2F2),
+    secondary = Color(0xFFB0B0B0), secondaryContainer = Color(0xFF2E2E2E), onSecondaryContainer = Color(0xFFF2F2F2),
+    background = Color(0xFF0A0A0A), onBackground = Color(0xFFF2F2F2),
+    surface = Color(0xFF1A1A1A), onSurface = Color(0xFFF2F2F2),
+    surfaceVariant = Color(0xFF262626), onSurfaceVariant = Color(0xFF9A9A9A),
+    surfaceContainerLow = Color(0xFF1A1A1A), surfaceContainer = Color(0xFF1E1E1E), surfaceContainerHigh = Color(0xFF262626), surfaceContainerHighest = Color(0xFF2E2E2E),
+    outline = Color(0xFF666666), outlineVariant = Color(0xFF333333),
     error = Color(0xFFF2B8B5)
 )
 
 object StatusColors {
     fun fg(status: String, dark: Boolean): Color = when (status) {
-        "Confirmed" -> if (dark) Color(0xFF5BD39A) else Color(0xFF1E7B4F)
-        "Pending" -> if (dark) Color(0xFFF2B64B) else Color(0xFF9A5F00)
-        else -> if (dark) Color(0xFFA9B2BA) else Color(0xFF5C6670)
+        "Confirmed" -> if (dark) Color(0xFF0A0A0A) else Color.White
+        "Pending" -> if (dark) Color(0xFFF2F2F2) else Color(0xFF0A0A0A)
+        else -> if (dark) Color(0xFF9A9A9A) else Color(0xFF6B6B6B)
     }
     fun bg(status: String, dark: Boolean): Color = when (status) {
-        "Confirmed" -> if (dark) Color(0xFF173B2B) else Color(0xFFE3F4EB)
-        "Pending" -> if (dark) Color(0xFF45340F) else Color(0xFFFCF0D9)
-        else -> if (dark) Color(0xFF2A2F36) else Color(0xFFECEFF2)
+        "Confirmed" -> if (dark) Color.White else Color(0xFF0A0A0A)
+        "Pending" -> if (dark) Color(0xFF333333) else Color(0xFFE2E2E2)
+        else -> if (dark) Color(0xFF262626) else Color(0xFFEDEDED)
     }
 }
 
@@ -61,6 +61,7 @@ fun StudioTheme(content: @Composable () -> Unit) {
             large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(28.dp)
         ),
         typography = Typography(
+            displaySmall = TextStyle(fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
             headlineMedium = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
             titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
             titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),

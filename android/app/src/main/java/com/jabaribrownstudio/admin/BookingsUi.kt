@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -81,12 +82,15 @@ fun BookingsTab(vm: MainViewModel, pad: PaddingValues) {
     val d = vm.data
     var showAdd by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<Booking?>(null) }
+    var pickedDay by remember { mutableStateOf<LocalDate?>(null) }
     Box(Modifier.fillMaxSize().padding(pad)) {
         PullToRefreshBox(isRefreshing = vm.loading, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
             val all = d?.bookings ?: emptyList()
             // Sorting, grouping and counting only re-run when the data or filter changes, not on every redraw.
             val list by produceState(emptyList<Booking>(), all, vm.filter) { value = withContext(Dispatchers.Default) { filtered(all, vm.filter) } }
-            val groups = remember(list) { list.groupBy { it.date } }
+            val shown = remember(list, pickedDay) { if (pickedDay == null) list else list.filter { it.localDate == pickedDay } }
+            val hero = if (vm.filter == "Upcoming" && pickedDay == null) shown.firstOrNull() else null
+            val groups = remember(shown, hero) { (if (hero != null) shown.drop(1) else shown).groupBy { it.date } }
             val stats by produceState(Triple(0, 0, 0), all) {
                 value = withContext(Dispatchers.Default) {
                     val today = LocalDate.now(); val now = LocalDateTime.now()
@@ -100,28 +104,69 @@ fun BookingsTab(vm: MainViewModel, pad: PaddingValues) {
             val (todayN, weekN, pendN) = stats
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp)) {
                 item {
-                    Text(
-                        (if (d != null && d.me.name.isNotBlank()) "Hi, " + d.me.name.split(" ")[0] else "Bookings"),
-                        style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp)
-                    )
-                    Text(AppConfig.BUSINESS, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        Avatar(d?.me?.avatar ?: "", d?.me?.name ?: "", 48.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Welcome back,", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(d?.me?.name?.ifBlank { null } ?: AppConfig.BUSINESS, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        }
+                    }
+                    Text("Bookings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
+                    // Pill switcher for the filters
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface).padding(4.dp)) {
+                        FILTERS.forEach { f ->
+                            val on = vm.filter == f
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(50))
+                                    .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable { vm.filter = f; vm.openRow = -1; pickedDay = null }.padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(f, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    // One soft card with the three counts
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface).padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Stat("Today", todayN, Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         Stat("Next 30 days", weekN, Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         Stat("Pending", pendN, Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(14.dp))
+                    // Date strip: tap a day to see just that day, tap again to clear
+                    val days = remember { (0 until 21).map { LocalDate.now().plusDays(it.toLong()) } }
+                    val withBookings = remember(all) { all.filter { it.isActive }.mapNotNull { it.localDate }.toSet() }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(FILTERS) { f -> FilterChip(selected = vm.filter == f, onClick = { vm.filter = f; vm.openRow = -1 }, label = { Text(f) }) }
+                        items(days) { day ->
+                            val on = pickedDay == day
+                            Column(
+                                Modifier.width(54.dp).clip(RoundedCornerShape(20.dp))
+                                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                                    .clickable { pickedDay = if (on) null else day; vm.openRow = -1 }.padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                val fg = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium, color = fg)
+                                Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.7f))
+                                Box(Modifier.padding(top = 6.dp).size(5.dp).clip(RoundedCornerShape(50)).background(if (day in withBookings) fg.copy(alpha = 0.8f) else androidx.compose.ui.graphics.Color.Transparent))
+                            }
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
                 if (d == null) {
                     item { Text(if (vm.loading) "Loading…" else "Pull down to load your bookings.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
-                } else if (list.isEmpty()) {
+                } else if (shown.isEmpty()) {
                     item { Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
                 } else {
+                    if (hero != null) item(key = "hero") {
+                        Text("Next up", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp))
+                        HeroCard(hero) { vm.focusRow = hero.row }
+                    }
                     groups.forEach { (date, bs) ->
                         item(key = "h$date") {
                             Text(
@@ -166,11 +211,43 @@ fun BookingsTab(vm: MainViewModel, pad: PaddingValues) {
 
 @Composable
 private fun Stat(label: String, n: Int, modifier: Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 12.dp)
-    ) {
-        Text(n.toString(), style = MaterialTheme.typography.titleLarge)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(n.toString(), style = MaterialTheme.typography.headlineMedium)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The next booking, as one dark card. Tap for the full details and actions. */
+@Composable
+private fun HeroCard(b: Booking, onClick: () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val bg = if (dark) androidx.compose.ui.graphics.Color(0xFF262626) else androidx.compose.ui.graphics.Color(0xFF0A0A0A)
+    val fg = androidx.compose.ui.graphics.Color.White
+    val soft = fg.copy(alpha = 0.6f)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(bg).clickable { onClick() }.padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(b.name, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(b.status, style = MaterialTheme.typography.labelMedium, color = fg, modifier = Modifier.clip(RoundedCornerShape(50)).background(fg.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Row {
+            Column(Modifier.weight(1f)) {
+                Text(Fmt.time(b.start), style = MaterialTheme.typography.headlineMedium, color = fg)
+                Text(Fmt.longDay(b.localDate), style = MaterialTheme.typography.bodyMedium, color = soft)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Fmt.time(b.end), style = MaterialTheme.typography.headlineMedium, color = fg)
+                if (b.duration > 0) Text("${b.duration} min", style = MaterialTheme.typography.bodyMedium, color = soft)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(fg.copy(alpha = 0.10f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(b.pkg.ifBlank { "Session" }, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1)
+                if (b.location.isNotBlank()) Text(b.location, style = MaterialTheme.typography.bodyMedium, color = soft, maxLines = 1)
+            }
+            if (b.price.isNotBlank()) Text(Fmt.money(b.price), style = MaterialTheme.typography.titleMedium, color = fg)
+        }
     }
 }
 

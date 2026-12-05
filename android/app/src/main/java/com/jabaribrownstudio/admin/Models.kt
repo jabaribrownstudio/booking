@@ -43,7 +43,7 @@ data class OffDay(val row: Int, val date: String, val through: String, val from:
 
 data class Settings(val slotInterval: Int, val bufferMinutes: Int, val minNoticeHours: Int, val maxDaysAhead: Int)
 
-data class Me(val name: String, val role: String) {
+data class Me(val name: String, val role: String, val avatar: String = "") {
     val isManager get() = role == "Manager" || role == "Owner"
 }
 
@@ -96,7 +96,7 @@ fun parseAdminData(j: JSONObject): AdminData {
     val so = j.optJSONObject("settings") ?: JSONObject()
     val settings = Settings(so.optInt("slotInterval", 30), so.optInt("bufferMinutes", 0), so.optInt("minNoticeHours", 0), so.optInt("maxDaysAhead", 60))
     val mo = j.optJSONObject("me")
-    val me = Me(mo?.optString("name") ?: "", mo?.optString("role") ?: "Staff")
+    val me = Me(mo?.optString("name") ?: "", mo?.optString("role") ?: "Staff", mo?.optString("avatar") ?: "")
     return AdminData(bs, hours, off, settings, me, j.optBoolean("truncated", false))
 }
 

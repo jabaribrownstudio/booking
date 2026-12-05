@@ -38,9 +38,25 @@ fun AccountTab(vm: MainViewModel, pad: PaddingValues) {
     var showTeam by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Account", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                val b64 = prepareAvatar(ctx, uri)
+                if (b64 != null) vm.setAvatar(b64) else vm.message = "Couldn't read that picture."
+            }
+        }
         Card2 {
-            Text(me?.name?.ifBlank { null } ?: vm.username.ifBlank { "Signed in" }, style = MaterialTheme.typography.titleLarge)
-            Text(me?.role ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Avatar(me?.avatar ?: "", me?.name ?: vm.username, 72.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(me?.name?.ifBlank { null } ?: vm.username.ifBlank { "Signed in" }, style = MaterialTheme.typography.titleLarge)
+                    Text(me?.role ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { picker.launch("image/*") }) { Text(if (me?.avatar.isNullOrBlank()) "Add Photo" else "Change Photo") }
+                if (!me?.avatar.isNullOrBlank()) androidx.compose.material3.TextButton(onClick = { vm.setAvatar("") }) { Text("Remove") }
+            }
             Spacer(Modifier.height(4.dp))
             Text(if (vm.mode == "worker") "Signed in as " + vm.usernameNow else "Signed in with the admin key. Sign out and sign in with your username.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

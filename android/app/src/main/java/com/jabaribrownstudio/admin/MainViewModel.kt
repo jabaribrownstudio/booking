@@ -63,6 +63,19 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     var updateNote by mutableStateOf("")
 
+    /** Saves (or, with "", removes) the signed-in person's profile picture. [jpegB64] is a small square JPEG. */
+    fun setAvatar(jpegB64: String) {
+        viewModelScope.launch {
+            val v = if (jpegB64.isEmpty()) "" else "data:image/jpeg;base64,$jpegB64"
+            val r = act("admin_avatar_set", JSONObject().put("data", v))
+            if (r != null && r.ok) {
+                data?.let { d -> data = d.copy(me = d.me.copy(avatar = v)) }
+                message = if (v.isEmpty()) "Picture removed." else "Picture updated."
+                load()
+            } else if (r != null) message = "Couldn't save the picture. Update the Apps Script and Worker first."
+        }
+    }
+
     /** Manual "Check for updates": says whether a newer build exists, and shows the install prompt if so. */
     fun checkUpdateNow() {
         viewModelScope.launch {

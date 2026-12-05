@@ -58,7 +58,7 @@ var CONFIG = {
   DEFAULT_SETTINGS: { slotInterval: 30, bufferMinutes: 30, minNoticeHours: 24, maxDaysAhead: 90 }
 };
 
-var TAB = { AVAIL: "Availability", OFF: "Time off", SETTINGS: "Settings", STAFF: "Staff" };
+var TAB = { AVAIL: "Availability", OFF: "Time off", SETTINGS: "Settings", STAFF: "Staff", AVATARS: "Profile pictures" };
 var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 var HEADERS = ["Timestamp", "Status", "Name", "Email", "Phone", "Instagram", "Package", "Price",
@@ -165,6 +165,33 @@ function setup() {
     ScriptApp.newTrigger("sendClientReminders").timeBased().everyDays(1).atHour(CONFIG.CLIENT_REMINDER_HOUR).create();
   }
   if (CONFIG.CALENDAR_ID) getCalendar_(); // forces the calendar permission prompt now
+}
+
+/** Profile pictures: one small JPEG (as text) per person, found by name. */
+function avatarSheet_(ss, create) {
+  var sh = ss.getSheetByName(TAB.AVATARS);
+  if (sh || !create) return sh;
+  sh = ss.insertSheet(TAB.AVATARS);
+  sh.getRange(1, 1, 1, 2).setValues([["Name", "Picture (data)"]]).setFontWeight("bold");
+  sh.setFrozenRows(1); sh.setColumnWidth(1, 160);
+  sh.getRange("D1").setValue("Managed from the admin app. Each person sets their own picture in the Account tab.");
+  return sh;
+}
+function avatarGet_(name) {
+  var sh = avatarSheet_(SpreadsheetApp.getActiveSpreadsheet(), false);
+  if (!sh || sh.getLastRow() < 2) return "";
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]) === name) return String(v[i][1]);
+  return "";
+}
+function avatarSet_(name, data) {
+  var sh = avatarSheet_(SpreadsheetApp.getActiveSpreadsheet(), true);
+  var last = sh.getLastRow(), v = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues() : [];
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]) === name) {
+    if (data) sh.getRange(i + 2, 2).setValue(data); else sh.deleteRow(i + 2);
+    return;
+  }
+  if (data) sh.appendRow([name, data]);
 }
 
 /** Creates the Staff tab if it doesn't exist yet (people who can sign in to the admin app). Keys are stored scrambled. */
@@ -595,7 +622,13 @@ function adminApi_(d) {
     }
     case "admin_push_register": return pushRegister_(d.token, me.name, true);
     case "admin_push_unregister": return pushRegister_(d.token, me.name, false);
-    case "admin_list": { var lst = adminList_(d.all === true); lst.me = me; return lst; }
+    case "admin_list": { var lst = adminList_(d.all === true); lst.me = { name: me.name, role: me.role, avatar: avatarGet_(me.name) }; return lst; }
+    case "admin_avatar_set": {
+      var av = String(d.data || "");
+      if (av && (av.indexOf("data:image/jpeg;base64,") !== 0 || av.length > 45000)) return { ok: false, error: "invalid_input" };
+      avatarSet_(me.name, av);
+      return { ok: true };
+    }
 
     case "admin_status": {
       var sh = getSheet_(), row = parseInt(d.row, 10);
