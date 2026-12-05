@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -139,20 +140,26 @@ fun BookingsTab(vm: MainViewModel, pad: PaddingValues) {
                     Spacer(Modifier.height(14.dp))
                     // Date strip: tap a day to see just that day, tap again to clear
                     val days = remember { (0 until 21).map { LocalDate.now().plusDays(it.toLong()) } }
-                    val withBookings = remember(all) { all.filter { it.isActive }.mapNotNull { it.localDate }.toSet() }
+                    val perDay = remember(all) { all.filter { it.isActive }.mapNotNull { it.localDate }.groupingBy { it }.eachCount() }
+                    val cs = MaterialTheme.colorScheme
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(days) { day ->
-                            val on = pickedDay == day
+                            val picked = pickedDay == day
+                            val isToday = day == LocalDate.now()
+                            // Today is inverted (dark chip in light mode, light chip in dark mode). The chosen day gets an outline.
+                            val bgc = if (isToday) cs.primary else cs.surface
+                            val fg = if (isToday) cs.onPrimary else cs.onSurface
+                            val n = perDay[day] ?: 0
                             Column(
-                                Modifier.width(54.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                                    .clickable { pickedDay = if (on) null else day; vm.openRow = -1 }.padding(vertical = 12.dp),
+                                Modifier.width(54.dp).clip(RoundedCornerShape(20.dp)).background(bgc)
+                                    .then(if (picked) Modifier.border(2.dp, if (isToday) cs.outline else cs.primary, RoundedCornerShape(20.dp)) else Modifier)
+                                    .clickable { pickedDay = if (picked) null else day; vm.openRow = -1 }.padding(vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                val fg = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium, color = fg)
                                 Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.7f))
-                                Box(Modifier.padding(top = 6.dp).size(5.dp).clip(RoundedCornerShape(50)).background(if (day in withBookings) fg.copy(alpha = 0.8f) else androidx.compose.ui.graphics.Color.Transparent))
+                                // A bar on days with bookings (longer when there are two or more)
+                                Box(Modifier.padding(top = 7.dp).width(if (n >= 2) 30.dp else 18.dp).height(5.dp).clip(RoundedCornerShape(50)).background(if (n > 0) fg else androidx.compose.ui.graphics.Color.Transparent))
                             }
                         }
                     }
